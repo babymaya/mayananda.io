@@ -7,25 +7,35 @@ The page renders a set of concentric polygon rings nested on a gimbal. Scroll
 position drives the gimbal's rotation, video is mapped onto the mesh at the centre,
 and a set of small boxes mounted in each ring spin continuously.
 
-Home page since 2026-11-10 (branch `fx/effects-layer`, not live yet):
+Home page since 2026-11-10, **live since 2026-11-24** (`main` = `fx/effects-layer`):
 
 - The rings sweep in, twist once, then collapse ring by ring into a small ring
   above the tray (`main.js`). The image and video wall and the top-right menu are
   gone from the home page.
 - At the bottom of the scroll a tray opens draggable windows for client work, 3d,
-  coding and about (`desktop.js`). Client work and 3d come from
+  coding and about (`desktop.js`). Client work, 3d and about come from
   `windows-content.js`, which is GENERATED from the layout tool by
   `op2/projects/2026job/site-windows/build_windows.py` (do not edit it by hand).
-  Media loads only when a window opens. About is still a placeholder.
-- The coding window lists 3 pages (laser, Houdini, Shader Studio). A click opens the
-  page's `<main>` in a pop-up window. A doc link inside a pop-up (for example the
-  Houdini section links) changes the page in the same pop-up. Without JavaScript they
-  are ordinary links.
+  Media loads only when a window opens. Windows are transparent: body 70 %, title
+  bar 80 %.
+- The coding window is a 2 x 2 grid: Houdini, Games, Tracking to Laser, Shader
+  Studio. A click opens the page's `<main>` in a pop-up window (fetched with
+  `cache: 'no-cache'`). A doc link inside a pop-up (for example the Houdini section
+  links) changes the page in the same pop-up. Without JavaScript they are ordinary
+  links.
+- EN/KR: a button in the title bar of the coding window and of each pop-up. The
+  coding window holds both languages (`data-l` spans). Each doc page holds a hidden
+  `<main lang="ko">`, written from `i18n/ko/<page>.html` by
+  `python scripts/i18n-ko.py` — **run it after any edit to a doc page or a Korean
+  file.** Diagrams (`<pre>`) stay in English.
 - A click on an image or video in a window opens a full-page viewer: no bar, red
   close button top right, the caption slides up when the mouse is near the bottom.
+  Game screenshots are plain `<figure class="tile">` (no link): a `target="_blank"`
+  tile opened a new tab in the owner's Firefox.
 - While the tray is up, `fx/overlay-life.js` draws a reaction-diffusion and Game of
-  Life overlay over the rings; a click seeds it. Self-contained WebGL2, loaded only
-  when first needed.
+  Life overlay over the rings. Every click seeds it, also on windows and the tray.
+  When the viewer closes, the image (or the video's current frame) imprints on the
+  life grid as a Bayer halftone and then runs under the Life rules.
 
 The other pages (`3d`, `games`, `ai`, `pipeline`, `about`, and the new `laser`,
 `houdini*` and `shaders` pages) still use the top-right menu.
