@@ -1,48 +1,55 @@
-        <h1>후디니</h1>
-        <p class="lede">후디니를 AI 모델, 렌더 작업, 3D 프린팅과 연결하는 도구들.</p>
+        <h1>Houdini</h1>
+        <p class="lede">Houdini를 중심으로 AI 모델, 렌더링 시스템, 3D 프린팅 등 다양한 기술을 연동할 수 있는 도구들을 직접 개발했다.</p>
         <p class="section-links"><a href="/houdini.html" aria-current="page">개요</a>
-            <a href="/houdini-ai.html">후디니 속 AI</a>
-            <a href="/houdini-comfyui.html">후디니와 ComfyUI</a>
+            <a href="/houdini-ai.html">Houdini 속 AI</a>
+            <a href="/houdini-comfyui.html">Houdini와 ComfyUI</a>
             <a href="/houdini-render.html">렌더링과 카탈로그</a>
-            <a href="/houdini-print.html">후디니에서 Bambu Studio로</a></p>
+            <a href="/houdini-print.html">Houdini에서 Bambu Studio로</a></p>
 
-        <h2>상태</h2>
-        <p>2026년에 후디니 22를 중심으로 이 도구들을 만들었습니다. 도구마다 페이지가 따로
-        있습니다. 이 페이지는 각 도구의 상태를 정리합니다. 한계도 기록의 일부입니다.</p>
+        <h2>개발 현황 (Status)</h2>
+        <p>2026년 Houdini 22를 기반으로 여러 도구를 직접 개발했다. 각 도구에 대한 자세한 설명은
+        개별 페이지에서 확인할 수 있다. 이 페이지에는 각 도구가 현재 어디까지 개발되었는지, 아직
+        해결하지 못한 부분과 기술적 한계는 무엇인지에 대한 기록을 남겨두었다.</p>
 
+        <h2>도구별 개발 현황</h2>
         <table>
-            <thead><tr><th>도구</th><th>상태</th></tr></thead>
+            <thead><tr><th>개발 도구</th><th>현재 상태</th></tr></thead>
             <tbody>
-            <tr><td><a href="/houdini-ai.html">라이브 세션 브리지</a></td><td>후디니 인터페이스와 헤드리스에서 검증</td></tr>
-            <tr><td><a href="/houdini-ai.html">채팅 패널</a></td><td>후디니 22에서 전체 흐름 검증</td></tr>
-            <tr><td><a href="/houdini-comfyui.html">후디니와 ComfyUI 체인</a></td><td>처음부터 끝까지 검증; 돔 테스트는 미완료</td></tr>
-            <tr><td><a href="/houdini-comfyui.html">원격 렌더 노드</a></td><td>두 번째 컴퓨터에서 처음부터 끝까지 검증</td></tr>
-            <tr><td><a href="/houdini-render.html">렌더 작업 큐</a></td><td>컴퓨터 한 대에서 검증; 두 대에서는 실행한 적 없음</td></tr>
-            <tr><td><a href="/houdini-render.html">씬 카탈로거</a></td><td>사이트 카탈로그 완료; 엔드 노드 캡처는 439개 씬 중 102번째에서 일시 정지</td></tr>
-            <tr><td><a href="/houdini-print.html">후디니에서 Bambu Studio로</a></td><td>곧 공개</td></tr>
+            <tr><td><a href="/houdini-ai.html">Live session bridge (실시간 연결 도구)</a></td><td>Houdini 화면 내부와 화면 없이 실행하는 환경 모두에서 정상 작동 확인</td></tr>
+            <tr><td><a href="/houdini-ai.html">Chat panel (AI 채팅 창)</a></td><td>Houdini 22에서 전체 작동 과정 확인 완료</td></tr>
+            <tr><td><a href="/houdini-comfyui.html">Houdini and ComfyUI chain (AI 이미지 생성 연동 시스템)</a></td><td>전체 연동 과정 확인 완료. 돔 테스트는 아직 진행 중</td></tr>
+            <tr><td><a href="/houdini-comfyui.html">Remote render node (원격 렌더링 시스템)</a></td><td>다른 컴퓨터를 이용한 원격 렌더링 과정 확인 완료</td></tr>
+            <tr><td><a href="/houdini-render.html">Render job queue (렌더링 작업 관리 도구)</a></td><td>한 대의 컴퓨터에서 작동 확인 완료. 두 대의 컴퓨터를 연결한 테스트는 아직 진행하지 않음</td></tr>
+            <tr><td><a href="/houdini-render.html">Scene cataloguer (작업물 분류 및 목록화 도구)</a></td><td>웹사이트 내 목록 정리 완료. 최종 노드 캡처 작업은 전체 439개 장면 중 102번째에서 중단된 상태</td></tr>
+            <tr><td><a href="/houdini-print.html">Houdini to Bambu Studio (3D 프린팅 연동 도구)</a></td><td>공개 예정</td></tr>
             </tbody>
         </table>
 
-        <h2>설치와 상태 점검</h2>
-        <p>후디니를 업그레이드하면 후디니 버전, Python 버전, 환경설정 폴더가 함께 바뀝니다. 각
-        변화는 오류 메시지 없이 도구를 멈출 수 있습니다. 명령 세 개로 이를 해결합니다. 하나는
-        후디니의 Qt 라이브러리가 로드되는지 확인합니다. 하나는 컴퓨터의 모든 후디니 버전에 모든
-        패키지를 설치합니다. 하나는 도구 전체에 대해 PASS 또는 FAIL을 보고합니다.</p>
+        <h2>설치 및 작동 상태 점검 (Installation and Health Checks)</h2>
+        <p>Houdini를 업데이트하면 Houdini의 버전뿐만 아니라 Python의 버전과 환경설정 폴더도 함께
+        변경된다. 이 과정에서 별도의 오류 메시지 없이 기존 도구가 작동하지 않는 문제가 발생할 수
+        있다.</p>
+        <p>이러한 문제를 해결하기 위해 별도의 세 가지 명령어를 마련했다.</p>
+        <ol>
+            <li>Houdini의 화면 인터페이스를 구성하는 Qt 라이브러리가 정상적으로 작동하는지 확인하는 명령어</li>
+            <li>컴퓨터에 설치된 모든 Houdini 버전에 필요한 패키지를 설치하는 명령어</li>
+            <li>개발한 모든 도구가 정상적으로 작동하는지 검사하고, 성공(PASS) 또는 실패(FAIL) 여부를 알려주는 명령어</li>
+        </ol>
 
-        <h2>테스트</h2>
+        <h2>테스트 (Tests)</h2>
         <table>
-            <thead><tr><th>항목</th><th>결과, 후디니 22.0.429, 2026-09-26</th></tr></thead>
+            <thead><tr><th>항목</th><th>결과, Houdini 22.0.429, 2026-09-26</th></tr></thead>
             <tbody>
-            <tr><td>후디니가 실행하는 시작 코드</td><td>3 통과</td></tr>
+            <tr><td>Houdini가 실행하는 시작 코드</td><td>3 통과</td></tr>
             <tr><td>브리지 시작과 수신 대기</td><td>통과</td></tr>
             <tr><td>채팅 감시기</td><td>6 통과</td></tr>
-            <tr><td>채팅 패널, 헤드리스, 후디니 자체 Qt에서</td><td>36 통과</td></tr>
+            <tr><td>채팅 패널, 화면 없이 실행, Houdini 자체 Qt에서</td><td>36 통과</td></tr>
             <tr><td>렌더 큐 규칙</td><td>20 통과</td></tr>
             <tr><td>큐를 통해 실제 프레임 렌더</td><td>통과</td></tr>
             </tbody>
         </table>
 
-        <h2>사용한 하드웨어와 소프트웨어</h2>
+        <h2>사용한 하드웨어와 소프트웨어 (Hardware and Software)</h2>
         <table>
             <thead><tr><th>항목</th><th>내용</th></tr></thead>
             <tbody>
