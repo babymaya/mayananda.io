@@ -18,7 +18,7 @@ import{_ as od}from"./preload-helper-DD1OZmLC.js";/* empty css              */co
             <div class="code-grid">
                 <a class="code-cell" href="/houdini.html" data-doc>
                     <img data-src="https://res.cloudinary.com/dpzz06lzn/image/upload/f_auto,q_auto,w_640/v1794212457/pen_roundtrip_z23cdy.png" alt="">
-                    <b>${ss("Houdini","후디니")}</b>
+                    <b>${ss("Houdini","Houdini")}</b>
                 </a>
                 <a class="code-cell" href="/games.html" data-doc>
                     <img data-src="/media/games/rings/TAO_04_chains_lit.webp" alt="">
@@ -26,7 +26,7 @@ import{_ as od}from"./preload-helper-DD1OZmLC.js";/* empty css              */co
                 </a>
                 <a class="code-cell" href="/laser.html" data-doc>
                     <img data-src="https://res.cloudinary.com/dpzz06lzn/image/upload/f_auto,q_auto,w_640/v1794214422/follow_083203_05_n1_20261031_083225_p7_ivjbod.jpg" alt="">
-                    <b>${ss("Tracking to Laser","트래킹 투 레이저")}</b>
+                    <b>${ss("Tracking to Laser","움직임 추적 및 레이저 시각화")}</b>
                 </a>
                 <a class="code-cell" href="/shaders.html" data-doc>
                     <img data-src="https://res.cloudinary.com/dpzz06lzn/image/upload/f_auto,q_auto,w_640/v1794306579/Screenshot_2026-11-10_172548_y2kmbf.png" alt="">
