@@ -13,7 +13,6 @@ export default {
                 games: resolve(process.cwd(), 'games.html'),
                 ai: resolve(process.cwd(), 'ai.html'),
                 pipeline: resolve(process.cwd(), 'pipeline.html'),
-                about: resolve(process.cwd(), 'about.html'),
                 laser: resolve(process.cwd(), 'laser.html'),
                 shaders: resolve(process.cwd(), 'shaders.html'),
                 houdini: resolve(process.cwd(), 'houdini.html'),

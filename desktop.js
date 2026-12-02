@@ -105,13 +105,58 @@ function setOverlay(on) {
         .catch((err) => console.warn('[overlay] unavailable:', err));
 }
 
+/* Three red chevrons near the bottom that blink while the page waits for a
+ * scroll. They hide while the tray is up. Drawn in the cells of the home Game
+ * of Life (fx/overlay-life.js: lifeCell 6 css px, GAP 0.15, solid red), and
+ * placed on the same grid, which starts at the bottom-left corner of the screen. */
+const HINT_CELL = 6;           // = SETTINGS.lifeCell in fx/overlay-life.js
+const HINT_GAP = 0.15;         // = GAP in fx/overlay-life.js
+const CHEVRON = ['XX...XX', '.XX.XX.', '..XXX..', '...X...'];
+const hint = document.createElement('div');
+hint.id = 'scroll-hint';
+hint.setAttribute('aria-hidden', 'true');
+{
+    const cols = CHEVRON[0].length, rows = CHEVRON.length;
+    const size = HINT_CELL * (1 - HINT_GAP);
+    // The gap sits on the left and bottom of each cell, as in the shader.
+    const rects = CHEVRON.flatMap((line, y) => [...line].map((c, x) => (c === 'X'
+        ? `<rect x="${x * HINT_CELL + HINT_CELL * HINT_GAP}" y="${y * HINT_CELL}" width="${size}" height="${size}"/>` : ''))).join('');
+    const svg = `<svg width="${cols * HINT_CELL}" height="${rows * HINT_CELL}" viewBox="0 0 ${cols * HINT_CELL} ${rows * HINT_CELL}" shape-rendering="crispEdges" fill="currentColor">${rects}</svg>`;
+    hint.innerHTML = svg + svg + svg;
+}
+// First in <body> and at z-index 0, like the rings canvas (main.js appends it
+// later), so the 3d object draws over the arrows.
+document.body.prepend(hint);
+
+/* Centred, 10 % of the screen height above the bottom, snapped to the life grid. */
+function placeHint() {
+    const w = hint.offsetWidth, h = hint.offsetHeight;
+    const snap = (v) => Math.round(v / HINT_CELL) * HINT_CELL;
+    const left = snap((window.innerWidth - w) / 2);
+    const bottom = snap(window.innerHeight * 0.10 + 18);
+    hint.style.left = `${left}px`;
+    // From the top, so the cell rows match a grid that starts at the bottom edge.
+    hint.style.top = `${window.innerHeight - bottom - h}px`;
+}
+placeHint();
+window.addEventListener('resize', placeHint);
+
+/* The first time the visitor scrolls to the bottom, the About window opens. */
+let aboutShown = false;
+
 function updateTray() {
     const doc = document.documentElement;
     const atBottom = window.scrollY + window.innerHeight >= doc.scrollHeight - BOTTOM_SLACK;
     const show = atBottom || anyOpen();
     tray.classList.toggle('show', show);
     tray.inert = !show;
+    hint.classList.toggle('gone', show);
     if (show !== overlayWanted) setOverlay(show);
+    if (atBottom && !aboutShown && window.scrollY > 0 && wins.has('about')) {
+        aboutShown = true;
+        // After the tray has risen, so the window grows out of its icon.
+        setTimeout(() => { if (wins.get('about').state !== 'open') openWin('about', 0); }, 260);
+    }
 }
 
 function applyPosition(w) {
@@ -155,14 +200,120 @@ function focusNext() {
     refreshButtons();
 }
 
+/* ---- halftone previews -------------------------------------------------
+ * While a window image or video loads, it shows red dots on black, made from a
+ * 48 px Cloudinary copy (about 1 KB): one dot per pixel, dot area = brightness.
+ * Only media with data-src (the home windows) get one. A file that is not on
+ * Cloudinary gets no preview. */
+const HT_W = 48;               // dots across
+const HT_CELL = 10;            // px per dot in the drawn preview
+const HT_RED = '#c10f0f';
+const htCache = new Map();     // tiny url -> Promise<data url | null>
+
+function tinySrc(src) {
+    const m = src.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/)(image|video)\/upload\/(?:[^/]+\/)?(v\d+\/[^?#]+)$/);
+    if (!m) return null;
+    const [, base, kind, path] = m;
+    if (kind === 'video') return `${base}video/upload/w_${HT_W},so_0,q_auto:low/${path.replace(/\.[^./]+$/, '.jpg')}`;
+    return `${base}image/upload/w_${HT_W},q_auto:low,f_jpg/${path}`;
+}
+
+function drawHalftone(img) {
+    const gw = img.naturalWidth, gh = img.naturalHeight;
+    if (!gw || !gh) return null;
+    const src = document.createElement('canvas');
+    src.width = gw; src.height = gh;
+    const sctx = src.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(img, 0, 0);
+    const px = sctx.getImageData(0, 0, gw, gh).data;   // needs CORS (Cloudinary sends *)
+    const out = document.createElement('canvas');
+    out.width = gw * HT_CELL; out.height = gh * HT_CELL;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = HT_RED;
+    const rMax = HT_CELL * 0.62;   // a little over half a cell, so white areas join up
+    for (let y = 0; y < gh; y++) {
+        const shift = (y & 1) ? HT_CELL / 2 : 0;          // offset rows, like print
+        for (let x = 0; x < gw; x++) {
+            const i = (y * gw + x) * 4;
+            const lum = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+            const r = rMax * Math.sqrt(lum);               // dot area follows brightness
+            if (r < 0.6) continue;
+            ctx.beginPath();
+            ctx.arc(x * HT_CELL + HT_CELL / 2 + shift, y * HT_CELL + HT_CELL / 2, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    return out.toDataURL('image/png');
+}
+
+function halftoneFor(tiny) {
+    if (!htCache.has(tiny)) {
+        htCache.set(tiny, new Promise((resolve) => {
+            const t = new Image();
+            t.crossOrigin = 'anonymous';
+            t.onload = () => { try { resolve(drawHalftone(t)); } catch { resolve(null); } };
+            t.onerror = () => resolve(null);
+            t.src = tiny;
+        }));
+    }
+    return htCache.get(tiny);
+}
+
+const HT_WAIT = 1500;          // ms to wait for the dots before the full file starts anyway
+
+/* The dots go on the frame behind the media (.cw-media, else the element), and
+ * the real image or video loads over them. They are removed when it is in, so
+ * they never show through a transparent PNG. */
+function showDots(m, url) {
+    const frame = m.closest('.cw-media') || m;
+    frame.style.backgroundImage = `url("${url}")`;
+    frame.classList.add('ht');
+    const clear = () => { frame.classList.remove('ht'); frame.style.backgroundImage = ''; };
+    if (m.tagName === 'VIDEO') m.addEventListener('loadeddata', clear, { once: true });
+    else { m.addEventListener('load', clear, { once: true }); m.addEventListener('error', clear, { once: true }); }
+}
+
+function startFull(m, src) {
+    if (m.src) return;
+    m.src = src;
+    if (m.tagName === 'VIDEO' && !m.closest('[hidden]')) m.play().catch(() => {});
+}
+
 /* Images and videos carry data-src until their window first opens, so a closed
- * window downloads nothing. */
+ * window downloads only the small copies (warmDots). When the window opens, the
+ * dots show first and the full file starts after them: if both started at once,
+ * the 70+ full downloads would arrive before the small copies. */
 function loadMedia(root) {
     root.querySelectorAll('[data-src]').forEach((m) => {
-        m.src = m.dataset.src;
+        const src = m.dataset.src;
+        m.dataset.full = src;           // the viewer uses it if the full file has not started
         m.removeAttribute('data-src');
-        if (m.tagName === 'VIDEO') m.play().catch(() => {});
+        const tiny = tinySrc(src);
+        if (!tiny) { startFull(m, src); return; }
+        const timer = setTimeout(() => startFull(m, src), HT_WAIT);
+        halftoneFor(tiny).then((url) => {
+            clearTimeout(timer);
+            if (url && !m.src) showDots(m, url);
+            startFull(m, src);
+        });
     });
+}
+
+/* Fetch the small copies and draw the dots while the page is idle, so they are
+ * ready before a window opens. About 80 requests of ~1 KB. */
+function warmDots() {
+    const urls = [...document.querySelectorAll('.win [data-src]')]
+        .map((m) => tinySrc(m.dataset.src)).filter(Boolean);
+    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+    let i = 0;
+    // Four chains, one request each at a time, so the page's own downloads come first.
+    const worker = () => {
+        if (i >= urls.length) return;
+        halftoneFor(urls[i++]).then(() => idle(worker));
+    };
+    idle(() => { for (let n = 0; n < 4; n++) worker(); });
 }
 
 function setVideosPlaying(w, on) {
@@ -172,11 +323,41 @@ function setVideosPlaying(w, on) {
     });
 }
 
+/* A hidden window (display: none) loses its scroll position in the browser, so
+ * hideWin stores it and openWin puts it back. */
+/* ---- open / close animation --------------------------------------------
+ * A window grows out of its tray icon to its full size, and shrinks back into
+ * the icon when it is minimized or closed. A pop-up has no tray icon; it uses
+ * the coding icon, where its links are. */
+const ANIM_MS = 240;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function iconRect(w) {
+    const btn = w.button || wins.get('coding')?.button;
+    if (!btn || !tray.classList.contains('show')) return null;
+    const r = btn.getBoundingClientRect();
+    return r.width ? r : null;
+}
+
+function animateWin(w, opening, done) {
+    if (w.anim) { w.anim.onfinish = null; w.anim.cancel(); w.anim = null; }
+    const r = !reduceMotion.matches && iconRect(w);
+    if (!r || !w.el.animate) { if (done) done(); return; }
+    const width = w.el.offsetWidth || 1, height = w.el.offsetHeight || 1;
+    const icon = `translate3d(${r.left}px, ${r.top}px, 0) scale(${r.width / width}, ${r.height / height})`;
+    const full = `translate3d(${w.x}px, ${w.y}px, 0) scale(1, 1)`;
+    w.el.style.transformOrigin = '0 0';
+    const frames = [{ transform: icon, opacity: 0.25 }, { transform: full, opacity: 1 }];
+    w.anim = w.el.animate(opening ? frames : frames.reverse(), { duration: ANIM_MS, easing: 'cubic-bezier(.2, .7, .3, 1)' });
+    w.anim.onfinish = () => { w.anim = null; if (done) done(); };
+}
+
 function openWin(id, offsetIndex) {
     const w = wins.get(id);
     const first = w.state === 'closed' && !w.placed;
     w.state = 'open';
     w.el.hidden = false;
+    if (w.scroll) w.el.querySelector('.win-body').scrollTop = w.scroll;
     loadMedia(w.el);
     setVideosPlaying(w, true);
     if (first) {
@@ -190,12 +371,15 @@ function openWin(id, offsetIndex) {
     clampPosition(w);
     focusWin(id);
     updateTray();
+    animateWin(w, true);
 }
 
 function hideWin(id, state) {
     const w = wins.get(id);
+    if (w.state === 'open') w.scroll = w.el.querySelector('.win-body').scrollTop;
     w.state = state;
-    w.el.hidden = true;
+    // Hidden only when the shrink ends, and only if nothing opened it again.
+    animateWin(w, false, () => { if (w.state !== 'open') w.el.hidden = true; });
     setVideosPlaying(w, false);
     if (focusedId === id) focusNext();
     refreshButtons();
@@ -274,6 +458,44 @@ PAGES.forEach((page, index) => {
     });
 });
 
+/* ---- the About window --------------------------------------------------
+ * The text and the image come from windows-content.js (generated, do not edit
+ * it). Here the image moves to the top, centred, and the proficiency table is
+ * added at the end. This table is its only copy (about.html was removed
+ * 2026-12-02). Order: oldest start year first. */
+const PROFICIENCY = [
+    ['Unreal', 'Advanced', 2015],
+    ['Maya', 'Advanced', 2015],
+    ['Adobe suite', 'Advanced', 2015],
+    ['Houdini', 'Advanced', 2018],
+    ['VEX', 'Intermediate-Advanced', 2018],
+    ['Python', 'Advanced', 2018],
+    ['TouchDesigner', 'Intermediate', 2018],
+    ['Linux (bash, headless DCC)', 'Intermediate', 2019],
+    ['Go', 'Intermediate', 2020],
+    ['C', 'Intermediate', 2020],
+    ['Three.js / WebGL', 'Intermediate', 2020],
+    ['PowerShell', 'Advanced', 2021],
+    ['Perforce', 'Familiar', 2021],
+];
+{
+    const about = wins.get('about');
+    const body = about.el.querySelector('.win-body');
+    about.el.classList.add('win-about');
+    const group = body.querySelector('.cw-group');
+    if (group) body.prepend(group);
+    // A div with class "page" gives the table the content-page table style.
+    const box = document.createElement('div');
+    box.className = 'page about-prof';
+    box.innerHTML = `<h2>proficiency</h2>
+        <table>
+            <thead><tr><th scope="col">Tool</th><th scope="col">Level</th></tr></thead>
+            <tbody>${PROFICIENCY.map(([tool, level, year]) =>
+                `<tr><td>${tool}</td><td class="level">${level} — since ${year}</td></tr>`).join('')}</tbody>
+        </table>`;
+    body.appendChild(box);
+}
+
 /* ---- document pop-ups --------------------------------------------------
  * The page is fetched and its <main> is shown in a window. Links between the
  * documentation pages (for example the Houdini section links) open as pop-ups
@@ -312,6 +534,7 @@ async function loadDoc(w, path) {
         const h1 = main.querySelector('h1');
         if (h1) w.el.querySelector('.win-title').textContent = h1.textContent.trim();
         body.scrollTop = 0;
+        w.scroll = 0;                   // a new page starts at the top
     } catch (err) {
         console.warn('[doc] could not load', path, err);
         body.innerHTML = `<p>This page did not load. <a href="${path}">Open it as a page</a>.</p>`;
@@ -361,7 +584,7 @@ const bigSrc = (src) => src
     .replace('/video/upload/q_auto:low,w_640/', '/video/upload/q_auto,w_1280/');
 
 function openViewer(media, caption) {
-    const src = media.currentSrc || media.src || media.dataset.src;
+    const src = media.currentSrc || media.src || media.dataset.full || media.dataset.src;
     if (!src) return;
     vStage.textContent = '';
     let el;
@@ -380,6 +603,20 @@ function openViewer(media, caption) {
         el.src = bigSrc(src);
         el.addEventListener('error', () => { if (el.src !== src) el.src = src; }, { once: true });
     }
+    // Red-dot halftone at full size behind the picture until the large file is
+    // in, so the viewer never shows a black screen while it loads.
+    const tiny = tinySrc(media.dataset.full || src);
+    if (tiny) {
+        const dots = document.createElement('img');
+        dots.className = 'viewer-dots';
+        dots.alt = '';
+        let loaded = false;
+        const drop = () => { loaded = true; dots.remove(); };
+        el.addEventListener(el.tagName === 'VIDEO' ? 'loadeddata' : 'load', drop, { once: true });
+        halftoneFor(tiny).then((url) => { if (url && !loaded) dots.src = url; });
+        vStage.appendChild(dots);
+    }
+    el.classList.add('viewer-media');
     vStage.appendChild(el);
     vCap.innerHTML = caption || '';
     viewer.classList.toggle('has-cap', !!caption);
@@ -404,7 +641,7 @@ function closeViewer() {
     if (viewer.hidden) return;
     // Imprint the picture (a video: the frame on screen now) on the life pattern,
     // where it was shown. Measured before the viewer hides.
-    const media = vStage.firstElementChild;
+    const media = vStage.querySelector('.viewer-media');
     const ready = media && (media.tagName === 'VIDEO' ? media.readyState >= 2 : media.complete);
     if (overlay && ready) overlay.imprint(media, pictureRect(media));
     viewer.hidden = true;
@@ -447,7 +684,12 @@ function viewerTarget(target) {
 document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const hit = viewerTarget(e.target);
-    if (hit) { e.preventDefault(); openViewer(hit.el, hit.caption); }
+    if (!hit) return;
+    e.preventDefault();
+    openViewer(hit.el, hit.caption);
+    // All open windows go to the tray; each keeps its scroll position. A pop-up
+    // has no tray button: its link in the coding window shows it again.
+    for (const [id, w] of wins) if (w.state === 'open') hideWin(id, 'minimized');
 });
 
 document.addEventListener('click', (e) => {
@@ -473,6 +715,8 @@ window.addEventListener('resize', () => {
     updateTray();
 });
 new ResizeObserver(updateTray).observe(document.body);
+if (document.readyState === 'complete') warmDots();
+else window.addEventListener('load', warmDots, { once: true });
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && focusedId) hideWin(focusedId, 'closed');
 });
