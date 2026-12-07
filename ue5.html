@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <title>RCore Bridge for Unreal Engine 5 — Mayananda</title>
+    <meta name="description" content="A plain-C simulation core that runs outside Unreal Engine 5.7 and drives four render paths." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000000'/%3E%3Cg fill='none' stroke='%23c10f0f' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='13'/%3E%3Ccircle cx='16' cy='16' r='8.5'/%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .page tbody td:first-child { white-space: normal; }
+    </style>
+</head>
+<body class="page">
+
+    <nav id="nav">
+        <button id="navToggle" type="button" aria-expanded="false"
+                aria-controls="navMenu" aria-label="Open menu">
+            <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="caret" aria-hidden="true">^</span>
+        </button>
+        <ul id="navMenu">
+            <li><a href="/">Home</a></li>
+            <li><a href="/3d.html">3D Work</a></li>
+            <li><a href="/games.html">Games</a></li>
+            <li><a href="/ai.html">AI</a></li>
+            <li><a href="/pipeline.html">Pipeline</a></li>
+        </ul>
+    </nav>
+
+    <main>
+        <h1>RCore Bridge for Unreal Engine 5</h1>
+        <p class="lede">A plain-C simulation core runs outside Unreal Engine 5.7. Unreal only reads
+        finished snapshots and draws them.</p>
+        <p>Unreal Engine 5.7 · C11 · C++ · Niagara · Instanced Static Mesh · Unreal Insights · raylib</p>
+
+        <figure><img src="/media/ue5/01_niagara_50000.webp" alt="50,000 lit cubes in a swarm, coloured by speed" loading="lazy" decoding="async"><figcaption>50,000 entities from the C core, drawn by a Niagara mesh renderer. Colour shows speed: blue is slow, orange is fast.</figcaption></figure>
+
+        <h2>What it is</h2>
+        <p>A small C library owns the world: a swarm of entities in a soft box, moved by a noise
+        flow field, an attractor, drag and a speed limit. The same compiled core runs in two
+        hosts: a raylib viewer for fast work on the simulation with no engine start, and an
+        Unreal plugin for lighting, rendering and profiling.</p>
+
+        <figure><img src="/media/ue5/02_raylib_viewer.webp" alt="raylib debug viewer with 10,000 entities in a wire box" loading="lazy" decoding="async"><figcaption>The raylib viewer: 10,000 entities at 60 fps, 0.979 ms for each simulation step.</figcaption></figure>
+
+        <h2>How it works</h2>
+<pre>
+ C core (no engine code, no allocation in a step)
+   │
+   ├─ own process ──► shared memory ──┐
+   ├─ worker thread ─► triple buffer ─┤
+   │                                  ▼
+   │               Unreal subsystem: interpolate between snapshots
+   │                                  │
+   │        ISM · Niagara · Nanite WPO · Dynamic Mesh
+   └─ raylib viewer
+</pre>
+        <ul>
+            <li><b>The core is engine-free.</b> The build checks the library symbols and fails if
+            the core needs anything outside a short list of C runtime symbols.</li>
+            <li><b>Two ways to run it.</b> In its own process, with snapshots in shared memory, or
+            on a worker thread with a triple buffer.</li>
+            <li><b>Four render paths</b> read the same snapshot, so a render path can change with
+            no change to the simulation.</li>
+            <li><b>Deterministic.</b> A test runs a scene twice and compares a hash of the
+            result.</li>
+        </ul>
+
+        <h2>Engineering highlights</h2>
+        <ul>
+            <li><b>Off the game thread.</b> At 50,000 entities, the snapshot acquire stage
+            cost 3.160 ms for each frame with the core on the game thread, and 0.033 ms with
+            the core in its own process.</li>
+            <li><b>About 2.6x faster instance updates.</b> The swarm is split into 6 parts, and
+            one worker updates each part. The output is bit-equal to the serial path (0 bad
+            frames in 6,941). Unreal Insights showed the limit is memory bandwidth, not
+            compute.</li>
+            <li><b>A Niagara path made with no editor clicks.</b> A commandlet builds the Niagara
+            asset. I found and fixed a particle count that grew with no limit and missing
+            shadows, and added explicit motion vectors. A GPU readback confirmed the particle
+            order (0 bad entities).</li>
+            <li><b>Headless profiling.</b> Scripts record Insights traces and run fixed 60 s
+            measurements with no editor UI.</li>
+        </ul>
+
+        <figure><img src="/media/ue5/03_motion_vectors.webp" alt="Visualize MotionBlur view of the swarm with a velocity marker on each cube" loading="lazy" decoding="async"><figcaption>Motion-vector check with Visualize MotionBlur: each moving cube has its own velocity.</figcaption></figure>
+
+        <h2>Results</h2>
+        <p>UE 5.7.4, D3D12, core in its own process, 60 s runs. Frame time / bridge time in ms.</p>
+        <table>
+            <thead><tr><th scope="col">Entities</th><th scope="col">ISM</th><th scope="col">Niagara</th><th scope="col">Nanite WPO</th><th scope="col">Dynamic Mesh</th></tr></thead>
+            <tbody>
+                <tr><td>10,000</td><td>5.89 / 0.385</td><td>6.05 / 0.202</td><td>6.13 / 0.396</td><td>7.89 / 3.803</td></tr>
+                <tr><td>50,000</td><td>9.18 / 1.987</td><td><b>6.63 / 0.659</b></td><td>9.18 / 1.977</td><td>43.15 / 41.691</td></tr>
+            </tbody>
+        </table>
+        <ul>
+            <li><b>Niagara is the fastest path for large counts:</b> about 2.5 ms less frame time
+            than ISM at 50,000.</li>
+            <li><b>Process and thread cost the same</b> on the game thread. The choice depends on
+            packaging and crash isolation.</li>
+            <li><b>Dynamic Mesh is for changes in shape,</b> not for many moving boxes.</li>
+        </ul>
+
+        <figure><img src="/media/ue5/04_ism_10000.webp" alt="10,000 lit cubes over a desert floor" loading="lazy" decoding="async"><figcaption>The ISM path at 10,000 entities. A 5-colour ramp shows the speed of each entity.</figcaption></figure>
+
+        <h2>Limits</h2>
+        <p>One machine and one run for each case, so the numbers are a first estimate. No
+        cooked build is measured yet.</p>
+
+        <a class="back" href="/">&larr; back</a>
+    </main>
+
+    <footer>
+        <p>email: <a href="mailto:mayalilananda@gmail.com">mayalilananda@gmail.com</a></p>
+        <p>ig: <a href="https://instagram.com/sri_mayananda" target="_blank" rel="noopener">@sri_mayananda</a></p>
+    </footer>
+
+    <script>
+        (function () {
+            var nav = document.getElementById('nav');
+            var btn = document.getElementById('navToggle');
+            btn.addEventListener('click', function () {
+                var open = nav.classList.toggle('open');
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && nav.classList.contains('open')) {
+                    nav.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                    btn.setAttribute('aria-label', 'Open menu');
+                    btn.focus();
+                }
+            });
+        })();
+    </script>
+    <script type="module" src="/fx/site.js"></script>
+</body>
+</html>

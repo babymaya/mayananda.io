@@ -48,6 +48,10 @@ const PAGES = [
                     <img data-src="/media/games/rings/TAO_04_chains_lit.webp" alt="">
                     <b>${both('Games', '게임')}</b>
                 </a>
+                <a class="code-cell" href="/ue5.html" data-doc>
+                    <img data-src="/media/ue5/01_niagara_50000.webp" alt="">
+                    <b>${both('Unreal Engine 5', 'Unreal Engine 5')}</b>
+                </a>
                 <a class="code-cell" href="/laser.html" data-doc>
                     <img data-src="https://res.cloudinary.com/dpzz06lzn/image/upload/f_auto,q_auto,w_640/v1794214422/follow_083203_05_n1_20261031_083225_p7_ivjbod.jpg" alt="">
                     <b>${both('Tracking to Laser', '움직임 추적 및 레이저 시각화')}</b>
@@ -485,13 +489,21 @@ const PROFICIENCY = [
     const group = body.querySelector('.cw-group');
     if (group) body.prepend(group);
     // A div with class "page" gives the table the content-page table style.
+    // Tools with the same level and start year share one row (first-seen order).
+    const SHORT = { 'Intermediate-Advanced': 'Int–Adv' };
+    const rows = new Map();
+    for (const [tool, level, year] of PROFICIENCY) {
+        const key = `${level}|${year}`;
+        if (!rows.has(key)) rows.set(key, { tools: [], level, year });
+        rows.get(key).tools.push(tool);
+    }
     const box = document.createElement('div');
     box.className = 'page about-prof';
     box.innerHTML = `<h2>proficiency</h2>
         <table>
-            <thead><tr><th scope="col">Tool</th><th scope="col">Level</th></tr></thead>
-            <tbody>${PROFICIENCY.map(([tool, level, year]) =>
-                `<tr><td>${tool}</td><td class="level">${level} — since ${year}</td></tr>`).join('')}</tbody>
+            <thead><tr><th scope="col">Tool</th><th scope="col">Level · since</th></tr></thead>
+            <tbody>${[...rows.values()].map(({ tools, level, year }) =>
+                `<tr><td>${tools.join(', ')}</td><td class="level">${SHORT[level] || level} · ${year}</td></tr>`).join('')}</tbody>
         </table>`;
     body.appendChild(box);
 }
@@ -673,9 +685,9 @@ document.addEventListener('keydown', (e) => {
 function viewerTarget(target) {
     const body = target.closest('.win-body');
     if (!body) return null;
-    const media = target.closest('.cw-media img, .cw-media video, .tiles a, .win-body.page figure img');
+    const media = target.closest('.cw-media img, .cw-media video, .tiles a, .win-body.page figure img, .win-body.page figure video');
     if (!media) return null;
-    const el = media.tagName === 'A' ? media.querySelector('img') : media;
+    const el = media.tagName === 'A' ? media.querySelector('img, video') : media;
     if (!el) return null;
     const cap = media.closest('figure')?.querySelector('figcaption');
     return { el, caption: cap ? cap.innerHTML : '' };
@@ -687,8 +699,12 @@ document.addEventListener('click', (e) => {
     if (!hit) return;
     e.preventDefault();
     openViewer(hit.el, hit.caption);
-    // All open windows go to the tray; each keeps its scroll position. A pop-up
-    // has no tray button: its link in the coding window shows it again.
+    // From the coding window or a doc pop-up, the windows stay open under the
+    // viewer, so they are still there when the image closes (user, 2026-12-07).
+    const from = e.target.closest('.win');
+    if (from && (from === wins.get('coding')?.el || from.classList.contains('win-doc'))) return;
+    // Elsewhere (client work, 3d) all open windows go to the tray; each keeps
+    // its scroll position.
     for (const [id, w] of wins) if (w.state === 'open') hideWin(id, 'minimized');
 });
 

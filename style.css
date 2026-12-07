@@ -846,7 +846,8 @@ svg.fx-glass-defs {
 .tiles a:hover,
 .tiles a:focus-visible { border-color: #c10f0f; outline: none; }
 
-.tiles img {
+.tiles img,
+.tiles video {
     display: block;
     width: 100%;
     height: 100%;
@@ -875,17 +876,16 @@ svg.fx-glass-defs {
     .tiles.phone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* ---- coding window: 2 x 2 grid that fills the window, so all 4 projects
-   show without a scroll. Cells shrink with the window; below 90 px a row
-   stops shrinking and the window scrolls. */
+/* ---- coding window: 2-column grid of project cells with a fixed row height
+   (5 projects since 2026-12-07). The cells do not shrink; the window body
+   scrolls (.win-body has overflow: auto). */
 .win-body:has(> .code-grid) { display: flex; flex-direction: column; }
 .win-body .code-intro { margin: 0 0 10px; flex: none; }
 .code-grid {
-    flex: 1;
-    min-height: 0;
+    flex: none;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(90px, 1fr));
+    grid-auto-rows: 170px;
     gap: 10px;
 }
 .win-body a.code-cell {

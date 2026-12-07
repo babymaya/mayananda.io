@@ -14,6 +14,7 @@ export default {
                 ai: resolve(process.cwd(), 'ai.html'),
                 pipeline: resolve(process.cwd(), 'pipeline.html'),
                 laser: resolve(process.cwd(), 'laser.html'),
+                ue5: resolve(process.cwd(), 'ue5.html'),
                 shaders: resolve(process.cwd(), 'shaders.html'),
                 houdini: resolve(process.cwd(), 'houdini.html'),
                 houdiniAi: resolve(process.cwd(), 'houdini-ai.html'),
