@@ -9,10 +9,7 @@ export default {
         rollupOptions: {
             input: {
                 main: resolve(process.cwd(), 'index.html'),
-                work: resolve(process.cwd(), '3d.html'),
                 games: resolve(process.cwd(), 'games.html'),
-                ai: resolve(process.cwd(), 'ai.html'),
-                pipeline: resolve(process.cwd(), 'pipeline.html'),
                 laser: resolve(process.cwd(), 'laser.html'),
                 ue5: resolve(process.cwd(), 'ue5.html'),
                 shaders: resolve(process.cwd(), 'shaders.html'),

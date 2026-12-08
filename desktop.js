@@ -471,6 +471,7 @@ const PROFICIENCY = [
     ['Unreal', 'Advanced', 2015],
     ['Maya', 'Advanced', 2015],
     ['Adobe suite', 'Advanced', 2015],
+    ['ZBrush', 'Advanced', 2017],
     ['Houdini', 'Advanced', 2018],
     ['VEX', 'Intermediate-Advanced', 2018],
     ['Python', 'Advanced', 2018],
