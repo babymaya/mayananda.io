@@ -287,6 +287,10 @@ canvas.fx-overlay.active { pointer-events: auto; }
 }
 
 .win.focused .win-bar { background: rgba(56, 56, 56, 0.8); }
+/* Two or more windows open: the front one is nearly solid, so the windows under
+   it do not show through its text. A single window keeps the 70 % body. */
+body:has(.win:not([hidden]) ~ .win:not([hidden])) .win.focused { background: rgba(27, 27, 27, 0.95); }
+body:has(.win:not([hidden]) ~ .win:not([hidden])) .win.focused .win-bar { background: rgb(56, 56, 56); }
 .win-title { flex: 1; min-width: 0; font-size: 0.85rem; color: #ffffff; }
 
 .win-btn {

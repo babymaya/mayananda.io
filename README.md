@@ -16,7 +16,10 @@ Home page since 2026-11-10, **live since 2026-11-24** (`main` = `fx/effects-laye
   coding and about (`desktop.js`). Client work, 3d and about come from
   `windows-content.js`, which is GENERATED from the layout tool by
   `op2/projects/2026job/site-windows/build_windows.py` (do not edit it by hand).
-  Media loads only when a window opens. Windows are transparent: body 70 %, title
+  The first scroll to the bottom opens all four, with about on top (`showAll`); each
+  then loads only the media in view. A window opened from the tray loads all of its
+  media. The front window is nearly solid while others are open; a single window is
+  transparent. Windows are transparent: body 70 %, title
   bar 80 %.
 - The coding window is a 2 x 2 grid: Houdini, Games, Tracking to Laser, Shader
   Studio. A click opens the page's `<main>` in a pop-up window (fetched with

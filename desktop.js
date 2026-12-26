@@ -145,8 +145,34 @@ function placeHint() {
 placeHint();
 window.addEventListener('resize', placeHint);
 
-/* The first time the visitor scrolls to the bottom, the About window opens. */
-let aboutShown = false;
+/* The first time the visitor scrolls to the bottom, every tray window opens, so
+ * nobody misses that they exist. About opens last and lands on top. */
+const SHOW_STEP = 110;         // ms between two windows
+let allShown = false;
+
+/* Where the windows land. With enough free space: one in each of three corners
+ * and About in the centre. On a phone: a cascade that leaves each title bar
+ * visible above the next window. */
+const CORNERS = [[0, 0], [1, 0], [0, 1], [0.5, 0.5]];
+function spreadPosition(index, width, height) {
+    const freeX = Math.max(0, window.innerWidth - width);
+    const freeY = Math.max(0, window.innerHeight - TRAY_H - height);
+    const last = CORNERS.length - 1;
+    const roomy = freeX >= 260 && freeY >= 110;
+    const spanX = Math.min(freeX - (roomy ? 32 : 0), 1100);
+    const spanY = roomy ? Math.min(freeY - 24, 520) : Math.min(freeY, last * 38);
+    const [fx, fy] = roomy ? CORNERS[index] : [index / last, index / last];
+    return [(freeX - spanX) / 2 + spanX * fx, (freeY - spanY) / 2 + spanY * fy];
+}
+
+function showAll() {
+    const order = PAGES.map((page) => page.id);     // About is the last page
+    order.forEach((id, i) => setTimeout(() => {
+        const w = wins.get(id);
+        if (w.state !== 'open') openWin(id, 0, i);
+        else if (id === 'about') focusWin(id);
+    }, i * SHOW_STEP));
+}
 
 function updateTray() {
     const doc = document.documentElement;
@@ -156,10 +182,9 @@ function updateTray() {
     tray.inert = !show;
     hint.classList.toggle('gone', show);
     if (show !== overlayWanted) setOverlay(show);
-    if (atBottom && !aboutShown && window.scrollY > 0 && wins.has('about')) {
-        aboutShown = true;
-        // After the tray has risen, so the window grows out of its icon.
-        setTimeout(() => { if (wins.get('about').state !== 'open') openWin('about', 0); }, 260);
+    if (atBottom && !allShown && window.scrollY > 0 && wins.has('about')) {
+        allShown = true;
+        setTimeout(showAll, 260);   // after the tray has risen, so each window grows out of its icon
     }
 }
 
@@ -289,20 +314,32 @@ function startFull(m, src) {
  * window downloads only the small copies (warmDots). When the window opens, the
  * dots show first and the full file starts after them: if both started at once,
  * the 70+ full downloads would arrive before the small copies. */
-function loadMedia(root) {
-    root.querySelectorAll('[data-src]').forEach((m) => {
-        const src = m.dataset.src;
-        m.dataset.full = src;           // the viewer uses it if the full file has not started
-        m.removeAttribute('data-src');
-        const tiny = tinySrc(src);
-        if (!tiny) { startFull(m, src); return; }
-        const timer = setTimeout(() => startFull(m, src), HT_WAIT);
-        halftoneFor(tiny).then((url) => {
-            clearTimeout(timer);
-            if (url && !m.src) showDots(m, url);
-            startFull(m, src);
-        });
+function loadOne(m) {
+    const src = m.dataset.src;
+    if (!src) return;                   // already started
+    m.dataset.full = src;               // the viewer uses it if the full file has not started
+    m.removeAttribute('data-src');
+    const tiny = tinySrc(src);
+    if (!tiny) { startFull(m, src); return; }
+    const timer = setTimeout(() => startFull(m, src), HT_WAIT);
+    halftoneFor(tiny).then((url) => {
+        clearTimeout(timer);
+        if (url && !m.src) showDots(m, url);
+        startFull(m, src);
     });
+}
+
+function loadMedia(root) {
+    root.querySelectorAll('[data-src]').forEach(loadOne);
+}
+
+/* When all windows open at once, each loads only the media in view (and a
+ * little below it), and the rest as the visitor scrolls that window. */
+function loadMediaInView(root) {
+    const seen = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) { seen.unobserve(e.target); loadOne(e.target); }
+    }, { root: root.querySelector('.win-body'), rootMargin: '300px 0px' });
+    root.querySelectorAll('[data-src]').forEach((m) => seen.observe(m));
 }
 
 /* Fetch the small copies and draw the dots while the page is idle, so they are
@@ -356,20 +393,26 @@ function animateWin(w, opening, done) {
     w.anim.onfinish = () => { w.anim = null; if (done) done(); };
 }
 
-function openWin(id, offsetIndex) {
+/* spreadIndex is set only by showAll. */
+function openWin(id, offsetIndex, spreadIndex = null) {
     const w = wins.get(id);
     const first = w.state === 'closed' && !w.placed;
     w.state = 'open';
     w.el.hidden = false;
     if (w.scroll) w.el.querySelector('.win-body').scrollTop = w.scroll;
-    loadMedia(w.el);
+    if (spreadIndex === null) loadMedia(w.el);
+    else loadMediaInView(w.el);
     setVideosPlaying(w, true);
     if (first) {
         const width = w.el.offsetWidth;
         const height = w.el.offsetHeight;
-        const offset = offsetIndex * CASCADE;
-        w.x = (window.innerWidth - width) / 2 + offset;
-        w.y = Math.max(12, (window.innerHeight - TRAY_H - height) / 2 + offset);
+        if (spreadIndex !== null) {
+            [w.x, w.y] = spreadPosition(spreadIndex, width, height);
+        } else {
+            const offset = offsetIndex * CASCADE;
+            w.x = (window.innerWidth - width) / 2 + offset;
+            w.y = Math.max(12, (window.innerHeight - TRAY_H - height) / 2 + offset);
+        }
         w.placed = true;
     }
     clampPosition(w);
